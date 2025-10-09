@@ -137,7 +137,7 @@ router.post("/order", async (req, res) => {
         </div>
         <div class="footer">
           <p>Need help? Contact us at <a href="mailto:${process.env.GMAIL_USER}">${process.env.GMAIL_USER}</a></p>
-          <p>© ${new Date().getFullYear()} YASHTECHSOLUTIONS. All rights reserved.</p>
+          <p>© ${new Date().getFullYear()} KITS. All rights reserved.</p>
         </div>
       </div>
     `;
