@@ -6,17 +6,22 @@ import orderRoute from "./api/sendMail.js";
 dotenv.config();
 const app = express();
 
-// ✅ Middlewares — must come BEFORE routes
+// ✅ Middleware setup
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use("/assets", express.static("assets"));
 
-// ✅ Routes
+// ✅ Health check route (useful for debugging)
+app.get("/", (req, res) => {
+  res.send("🚀 KITS Order API is running successfully!");
+});
+
+// ✅ Main API route
 app.use("/api", orderRoute);
 
- 
 // ✅ Start server
-app.listen(process.env.PORT || 5000, () =>
-  console.log(`✅ Server running on port ${process.env.PORT || 5000}`)
-);
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`✅ Server running on http://localhost:${PORT}`);
+});

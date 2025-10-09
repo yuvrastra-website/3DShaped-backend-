@@ -5,12 +5,14 @@ import dotenv from "dotenv";
 dotenv.config();
 const router = express.Router();
 
-// 📨 Gmail transporter
+// 📤 Brevo (Sendinblue) SMTP transporter
 const transporter = nodemailer.createTransport({
-  service: "gmail",
+  host: process.env.SMTP_HOST, // smtp-relay.brevo.com
+  port: Number(process.env.SMTP_PORT) || 587,
+  secure: false, // use STARTTLS (TLS upgrade) on port 587
   auth: {
-    user: process.env.SMTP_EMAIL,
-    pass: process.env.SMTP_PASSWORD,
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
   },
 });
 
@@ -38,11 +40,11 @@ router.post("/order", async (req, res) => {
     const shipping = 49;
     const total = totalAmount || unitPrice * qty + shipping;
 
-    // 🖼️ Company banner / logo URL (You can host your logo in /public or use online image)
-const bannerURL = "https://drive.google.com/uc?export=view&id=1wT8glexzc4Ltd4p-Fl_DDa6Uz5MplMWH";
+    // 🖼️ Banner / logo image
+    const bannerURL =
+      "https://drive.google.com/uc?export=view&id=1wT8glexzc4Ltd4p-Fl_DDa6Uz5MplMWH";
 
-
-    // 🧾 Common HTML Template Style
+    // 🎨 Common email styles
     const emailStyle = `
       <style>
         body { font-family: 'Segoe UI', sans-serif; background-color: #f7f7f7; margin: 0; padding: 0; }
@@ -59,9 +61,9 @@ const bannerURL = "https://drive.google.com/uc?export=view&id=1wT8glexzc4Ltd4p-F
       </style>
     `;
 
-    // 📦 Seller Email Template
+    // 📧 Seller email
     const sellerMail = {
-      from: process.env.SMTP_EMAIL,
+      from: process.env.FROM_EMAIL,
       to: process.env.SELLER_EMAIL,
       subject: "📦 New Order Received!",
       html: `
@@ -89,15 +91,15 @@ const bannerURL = "https://drive.google.com/uc?export=view&id=1wT8glexzc4Ltd4p-F
             <p><b>Ordered At:</b> ${new Date().toLocaleString()}</p>
           </div>
           <div class="footer">
-            <p> KITS | Order Management System</p>
+            <p>KITS | Order Management System</p>
           </div>
         </div>
       `,
     };
 
-    // ✅ Customer Email Template
+    // 📧 Customer confirmation email
     const customerMail = {
-      from: process.env.SMTP_EMAIL,
+      from: process.env.FROM_EMAIL,
       to: email,
       subject: "✅ Order Confirmation - Placed Successfully",
       html: `
@@ -125,7 +127,7 @@ const bannerURL = "https://drive.google.com/uc?export=view&id=1wT8glexzc4Ltd4p-F
             <p>We’ll notify you once your package is shipped 🚚</p>
           </div>
           <div class="footer">
-            <p>Need help? Contact us at <a href="mailto:${process.env.SMTP_EMAIL}">${process.env.SMTP_EMAIL}</a></p>
+            <p>Need help? Contact us at <a href="mailto:${process.env.FROM_EMAIL}">${process.env.FROM_EMAIL}</a></p>
             <p>© ${new Date().getFullYear()} YASHTECHSOLUTIONS. All rights reserved.</p>
           </div>
         </div>
