@@ -1,22 +1,42 @@
 import express from "express";
 import nodemailer from "nodemailer";
+import { google } from "googleapis";
 import dotenv from "dotenv";
 
 dotenv.config();
 const router = express.Router();
 
-// 📤 Brevo (Sendinblue) SMTP transporter
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST, // smtp-relay.brevo.com
-  port: Number(process.env.SMTP_PORT) || 587,
-  secure: false, // use STARTTLS (TLS upgrade) on port 587
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
+// Google OAuth2 setup
+const OAuth2 = google.auth.OAuth2;
+const oauth2Client = new OAuth2(
+  process.env.GOOGLE_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_SECRET,
+  "https://developers.google.com/oauthplayground" // Redirect URI
+);
+
+// Set credentials (your refresh token)
+oauth2Client.setCredentials({
+  refresh_token: process.env.GOOGLE_REFRESH_TOKEN,
 });
 
-// 🛒 Order route
+// Helper function to create transporter
+async function createTransporter() {
+  const accessToken = await oauth2Client.getAccessToken();
+
+  return nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      type: "OAuth2",
+      user: process.env.GMAIL_USER,
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      refreshToken: process.env.GOOGLE_REFRESH_TOKEN,
+      accessToken: accessToken.token,
+    },
+  });
+}
+
+// 🛒 Order Route — send to seller & customer
 router.post("/order", async (req, res) => {
   console.log("Incoming Body:", req.body);
 
@@ -40,11 +60,9 @@ router.post("/order", async (req, res) => {
     const shipping = 49;
     const total = totalAmount || unitPrice * qty + shipping;
 
-    // 🖼️ Banner / logo image
     const bannerURL =
       "https://drive.google.com/uc?export=view&id=1wT8glexzc4Ltd4p-Fl_DDa6Uz5MplMWH";
 
-    // 🎨 Common email styles
     const emailStyle = `
       <style>
         body { font-family: 'Segoe UI', sans-serif; background-color: #f7f7f7; margin: 0; padding: 0; }
@@ -61,10 +79,10 @@ router.post("/order", async (req, res) => {
       </style>
     `;
 
-    // 📧 Seller email
+    // 📧 Seller Email
     const sellerMail = {
-      from: process.env.FROM_EMAIL,
-      to: process.env.SELLER_EMAIL,
+      from: `"KITS" <${process.env.GMAIL_USER}>`,
+      to: process.env.GMAIL_USER,
       subject: "📦 New Order Received!",
       html: `
         ${emailStyle}
@@ -97,9 +115,9 @@ router.post("/order", async (req, res) => {
       `,
     };
 
-    // 📧 Customer confirmation email
+    // 📧 Customer Email
     const customerMail = {
-      from: process.env.FROM_EMAIL,
+      from: `"KITS" <${process.env.GMAIL_USER}>`,
       to: email,
       subject: "✅ Order Confirmation - Placed Successfully",
       html: `
@@ -127,22 +145,22 @@ router.post("/order", async (req, res) => {
             <p>We’ll notify you once your package is shipped 🚚</p>
           </div>
           <div class="footer">
-            <p>Need help? Contact us at <a href="mailto:${process.env.FROM_EMAIL}">${process.env.FROM_EMAIL}</a></p>
+            <p>Need help? Contact us at <a href="mailto:${process.env.GMAIL_USER}">${process.env.GMAIL_USER}</a></p>
             <p>© ${new Date().getFullYear()} YASHTECHSOLUTIONS. All rights reserved.</p>
           </div>
         </div>
       `,
     };
 
-    // Send both mails
+    const transporter = await createTransporter();
     await Promise.all([
       transporter.sendMail(sellerMail),
       transporter.sendMail(customerMail),
     ]);
 
-    res.json({ success: true, message: "Emails sent successfully!" });
-  } catch (err) {
-    console.error("❌ Email Error:", err);
+    res.json({ success: true, message: "Emails sent successfully via Gmail OAuth2!" });
+  } catch (error) {
+    console.error("❌ Gmail OAuth2 Error:", error);
     res.status(500).json({ success: false, message: "Failed to send emails." });
   }
 });
