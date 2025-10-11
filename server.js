@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import orderRoute from "./api/sendMail.js";
-
+import customizeRoute from "./api/customizeOrder.js"
 dotenv.config();
 const app = express();
 
@@ -19,6 +19,8 @@ app.get("/", (req, res) => {
 
 // ✅ Main API route
 app.use("/api", orderRoute);
+app.use("/api", customizeRoute);
+
 
 // ✅ Start server
 const PORT = process.env.PORT || 5000;
