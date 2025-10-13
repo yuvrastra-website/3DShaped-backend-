@@ -29,18 +29,12 @@ router.post("/order", async (req, res) => {
     city,
     state,
     pincode,
-    productName,
-    quantity,
-    price,
+    products,
+    shipping = 49,
     totalAmount,
   } = req.body;
 
   try {
-    const unitPrice = Number(price) || 0;
-    const qty = Number(quantity) || 1;
-    const shipping = 49;
-    const total = totalAmount || unitPrice * qty + shipping;
-
     const bannerURL =
       "https://drive.google.com/uc?export=view&id=1wT8glexzc4Ltd4p-Fl_DDa6Uz5MplMWH";
 
@@ -60,7 +54,7 @@ router.post("/order", async (req, res) => {
       </style>
     `;
 
-    // helper to encode email message for Gmail API
+    // Helper to encode message
     function createMessage(to, subject, html) {
       const messageParts = [
         `From: "KITS" <${process.env.GMAIL_USER}>`,
@@ -78,6 +72,27 @@ router.post("/order", async (req, res) => {
         .replace(/\//g, "_")
         .replace(/=+$/, "");
     }
+
+    // 🧾 Build product rows dynamically
+    const productRows = (products || [])
+      .map((p) => {
+        const price = Number(p.price.replace("₹", "")) || 0;
+        const qty = p.quantity || 1;
+        return `
+          <tr>
+            <td>${p.name}</td>
+            <td>${qty}</td>
+            <td>₹${price}</td>
+            <td>₹${price * qty}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const totalProducts = (products || []).reduce((sum, p) => {
+      const price = Number(p.price.replace("₹", "")) || 0;
+      return sum + price * (p.quantity || 1);
+    }, 0);
 
     // 📧 Seller email
     const sellerHTML = `
@@ -97,9 +112,10 @@ router.post("/order", async (req, res) => {
           <h3>Order Summary</h3>
           <table class="order-table">
             <tr><th>Product</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr>
-            <tr><td>${productName}</td><td>${qty}</td><td>₹${unitPrice}</td><td>₹${unitPrice * qty}</td></tr>
+            ${productRows}
+            <th></th>
             <tr><td colspan="3">Shipping</td><td>₹${shipping}</td></tr>
-            <tr class="total-row"><td colspan="3">Grand Total</td><td>₹${total}</td></tr>
+            <tr class="total-row"><td colspan="3">Grand Total</td><td>₹${totalAmount || totalProducts + shipping}</td></tr>
           </table>
 
           <p><b>Ordered At:</b> ${new Date().toLocaleString()}</p>
@@ -124,15 +140,15 @@ router.post("/order", async (req, res) => {
 
           <table class="order-table">
             <tr><th>Product</th><th>Qty</th><th>Price</th></tr>
-            <tr><td>${productName}</td><td>${qty}</td><td>₹${unitPrice}</td></tr>
+            ${productRows}
             <tr><td colspan="2">Shipping</td><td>₹${shipping}</td></tr>
-            <tr class="total-row"><td colspan="2">Grand Total</td><td>₹${total}</td></tr>
+            <tr class="total-row"><td colspan="2">Grand Total</td><td>₹${totalAmount || totalProducts + shipping}</td></tr>
           </table>
+            <th></th>
 
           <h3>Delivery Info</h3>
           <p><b>Shipping Address:</b> ${address}, ${city}, ${state} - ${pincode}</p>
           <p>📞 <b>Contact:</b> ${phone}</p>
-
           <p>We’ll notify you once your package is shipped 🚚</p>
         </div>
         <div class="footer">
@@ -142,7 +158,7 @@ router.post("/order", async (req, res) => {
       </div>
     `;
 
-    // Encode and send both messages via Gmail API
+    // Send both emails
     const sellerMessage = createMessage(
       process.env.GMAIL_USER,
       "📦 New Order Received!",
@@ -159,11 +175,12 @@ router.post("/order", async (req, res) => {
       gmail.users.messages.send({ userId: "me", requestBody: { raw: customerMessage } }),
     ]);
 
-    res.json({ success: true, message: "✅ Emails sent successfully via Gmail API (Render-safe)" });
+    res.json({ success: true, message: "✅ Emails sent successfully via Gmail API" });
   } catch (error) {
     console.error("❌ Gmail API Error:", error);
     res.status(500).json({ success: false, message: "Failed to send emails." });
   }
 });
+
 
 export default router;
